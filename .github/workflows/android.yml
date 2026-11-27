@@ -11,10 +11,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
-    defaults:
-      run:
-        working-directory: CarLog
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,17 +21,21 @@ jobs:
           java-version: "17"
           distribution: "temurin"
           cache: "gradle"
-          cache-dependency-path: "CarLog/**/*.gradle*"
+
+      - name: Extract project
+        run: |
+          unzip -q CarLog2.1.zip -d project
+          echo "PROJECT_DIR=$(find project -name gradlew -exec dirname {} \;)" >> $GITHUB_ENV
 
       - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+        run: chmod +x ${{ env.PROJECT_DIR }}/gradlew
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: ${{ env.PROJECT_DIR }}/gradlew assembleDebug --stacktrace
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: CarLog-debug-apk
-          path: CarLog/app/build/outputs/apk/debug/*.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
