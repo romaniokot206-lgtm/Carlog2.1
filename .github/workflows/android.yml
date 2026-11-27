@@ -1,11 +1,10 @@
-
-name: Build CarLog 2.1 APK
+name: Build CarLog 2.0 APK
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'CarLog2.1.zip'
+      - 'CarLog2.0.zip'
       - '.github/workflows/android.yml'
 
 jobs:
@@ -13,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Java 17
@@ -22,18 +21,29 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Extract Android project
-        run: |
-          unzip -q CarLog2.1.zip -d .
-          chmod +x CarLog/gradlew
+      - name: Setup Gradle (cache)
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Android APK
-        working-directory: CarLog
+      - name: Extract project and find gradlew
         run: |
-          ./gradlew assembleDebug
+          unzip -oq CarLog2.0.zip -d project
+          GRADLEW=$(find project -name gradlew -type f | head -n 1)
+          if [ -z "$GRADLEW" ]; then
+            echo "::error::gradlew не найден внутри CarLog2.0.zip"
+            exit 1
+          fi
+          DIR=$(dirname "$GRADLEW")
+          chmod +x "$GRADLEW"
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+          echo "Проект найден в: $DIR"
+
+      - name: Build debug APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: CarLog-2.1-APK
-          path: CarLog/app/build/outputs/apk/debug/app-debug.apk
+          name: CarLog-2.0-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
